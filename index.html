@@ -839,10 +839,11 @@ function translateLiveText(textToTranslate, lang) {
     else document.getElementById('t').innerText = 'Câu này chưa có trong thư viện. Bấm ⚙️ Mã PIN để dịch bằng AI.';
     return;
   }
+  if (local) { show(local); if (lang === 'vi-VN') return; }
   var controller = new AbortController(), timedOut = false;
   liveAbort = controller;
   var timeout = setTimeout(function () { timedOut = true; controller.abort(); }, 12000);
-  document.getElementById('t').innerText = 'Đang dịch AI...';
+  if (!local) document.getElementById('t').innerText = 'Đang dịch AI...';
 
   fetch('/api/translate', {
     method: 'POST',
@@ -854,43 +855,39 @@ function translateLiveText(textToTranslate, lang) {
     var d = await r.json();
     if (!r.ok) throw new Error(d.error || 'Mã lỗi ' + r.status);
     if (requestId !== liveRequestId) return;
-    show(d.translation);
+    if (!local) show(d.translation);
     showReplies(d.replies);
   })
   .catch(function (err) {
     if (requestId !== liveRequestId || (err.name === 'AbortError' && !timedOut)) return;
     var why = timedOut ? 'Mạng quá chậm' : err.message;
-    if (local) { show(local); document.getElementById('o').innerText = textToTranslate + ' (bản dịch có sẵn: ' + why + ')'; }
-    else document.getElementById('t').innerText = 'Chưa dịch được: ' + why;
+    if (!local) document.getElementById('t').innerText = 'Chưa dịch được: ' + why;
   })
   .finally(function () {
     clearTimeout(timeout);
     if (liveAbort === controller) liveAbort = null;
   });
 }
-function scheduleLiveTranslation(lang){
-  if(livePauseTimer)clearTimeout(livePauseTimer);
-  livePauseTimer=setTimeout(function(){
-    var phrase=liveFinalText.trim();
-    liveFinalText='';
-    if(phrase)translateLiveText(phrase,lang);
-    if(liveActive)document.getElementById('o').innerText='Đang nghe... Bạn có thể nói câu tiếp theo.';
-  },700);
+function finishSentence(lang){
+  var phrase=liveFinalText.trim(); liveFinalText='';
+  if(liveRecognition){ liveRecognition.onresult=null; liveRecognition.onend=null; try{liveRecognition.abort()}catch(e){} liveRecognition=null; }
+  stopLiveMic();
+  if(phrase){ document.getElementById('o').innerText=phrase; translateLiveText(phrase,lang); }
+  else document.getElementById('o').innerText='Đã dừng nghe.';
 }
 function startLiveRecognition(lang){
   if(!liveActive)return;
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   var rec=new SR();liveRecognition=rec;rec.lang=lang;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
   rec.onresult=function(e){
-    var interim='';
-    for(var i=e.resultIndex;i<e.results.length;i++){
-      var piece=e.results[i][0].transcript||'';
-      if(e.results[i].isFinal){liveFinalText+=(liveFinalText?' ':'')+piece.trim();}
-      else interim+=piece;
-    }
-    var shown=(liveFinalText+' '+interim).trim();
-    if(shown)document.getElementById('o').innerText=shown;
-    if(liveFinalText.trim())scheduleLiveTranslation(lang);
+    var all=[];
+    for(var i=0;i<e.results.length;i++) all.push((e.results[i][0].transcript||'').trim());
+    var heard=all.join(' ').trim();
+    if(!heard || heard===liveFinalText) return;
+    liveFinalText=heard;
+    document.getElementById('o').innerText=heard;
+    if(livePauseTimer)clearTimeout(livePauseTimer);
+    livePauseTimer=setTimeout(function(){finishSentence(lang)},1500);
   };
   rec.onerror=function(e){
     if(!liveActive)return;
@@ -904,6 +901,7 @@ function startLiveRecognition(lang){
   };
   rec.onend=function(){
     if(liveRecognition===rec)liveRecognition=null;
+    if(liveActive && liveFinalText){finishSentence(lang);return;}
     if(liveActive){
       liveRestartTimer=setTimeout(function(){if(liveActive)startLiveRecognition(lang)},300);
     }
@@ -915,7 +913,7 @@ function startLiveRecognition(lang){
 function mic(lang){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)return alert('Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Bạn hãy thử Google Chrome trên máy tính hoặc trình duyệt hỗ trợ micro.');
-  if(liveActive && liveLang===lang){stopLiveMic('Đã dừng nghe.');return;}
+  if(liveActive && liveLang===lang){finishSentence(lang);return;}
   if(liveActive)stopLiveMic();
   window.speechSynthesis.cancel();
   showReplies([]);liveLang=lang;liveActive=true;liveFinalText='';
