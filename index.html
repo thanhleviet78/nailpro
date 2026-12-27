@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Nail Pro</title>
-<link rel="apple-touch-icon" href="image_a224b138.png">
+<meta name="apple-mobile-web-app-title" content="Nail Pro">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="image_a224b138.png">
 <style>
 *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -80,6 +81,7 @@ input{width:100%;padding:12px;margin:10px 0;border-radius:10px;border:2px solid 
 #v1 .tab{padding:14px 2px!important;font-size:12px!important}
 /* Tự động co giãn ô nội dung & nâng 2 nút đáy trên iPhone tai thỏ (12 Pro Max...) */
 html, body {
+  height: 100% !important; /* dự phòng cho iOS cũ */
   height: 100dvh !important;
   max-height: 100dvh !important;
   overflow: hidden !important;
@@ -167,7 +169,7 @@ html, body { font-size:16px; }
     <b style="color:#ff7eb3;font-size:14px">💅 Nail Pro</b>
     <span style="display:block;font-size:10px;color:#888888;margin-top:1px">By: thanh.leviet@gmail.com</span>
   </div>
-  <button onclick="openM()" style="background:#333;color:#fff;border:none;padding:3px 8px;border-radius:6px;font-size:12px">⚙️ API Key</button>
+  <button onclick="openM()" style="background:#333;color:#fff;border:none;padding:3px 8px;border-radius:6px;font-size:12px">⚙️ Mã PIN</button>
 </div>
 <div class="mode-bar">
   <button id="m1" class="m-btn on" onclick="setMode(1)">📘 Học từng câu</button>
@@ -189,7 +191,7 @@ html, body { font-size:16px; }
 <div id="v1" class="view">
   <div class="box">
     <div><small style="color:#888">NỘI DUNG GỐC:</small><div id="o" class="orig">Bấm Micro hoặc chọn câu mẫu...</div></div>
-    <div><small style="color:#888">BẢN DỊCH / TIẾNG ANH:</small><div id="t" class="trans">...</div></div>
+    <div><small style="color:#888">BẢN DỊCH / TIẾNG ANH:</small><div id="t" class="trans">...</div><div id="sg" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div></div>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;width:100%;margin-top:4px">
       <span style="font-size:10px;color:#71717a;font-style:italic">© thanh.leviet@gmail.com</span>
       <button onclick="reSpk()" style="background:#333;color:#fff;border:none;padding:6px 12px;border-radius:8px">🔊 Đọc lại</button>
@@ -329,13 +331,11 @@ html, body { font-size:16px; }
 
 <div id="md">
   <div class="mb">
-    <b style="font-size:19px">Cài đặt dịch bằng AI</b>
-    <p style="font-size:14px;line-height:1.5;color:#d4d4d8">Chỉ cần nhập API Key khi muốn dùng micro để dịch hội thoại. Nếu bạn chỉ học câu mẫu, nghe và luyện nói thì không cần nhập.</p>
-    <label for="ki" style="font-size:13px;color:#fbbf24">Gemini API Key</label>
-    <input type="password" id="ki" placeholder="Dán API Key vào đây" autocomplete="off">
-    <button onclick="saveM()" style="width:100%;padding:13px;background:#30d158;border:none;border-radius:10px;font-weight:bold;font-size:16px">Lưu API Key</button>
+    <b style="font-size:19px">Dịch bằng AI</b>
+    <p style="font-size:14px;line-height:1.5;color:#d4d4d8">Nhập mã PIN của tiệm để dịch theo ngữ cảnh và nhận câu trả lời gợi ý.</p>
+    <input type="password" id="ki" placeholder="Mã PIN" autocomplete="off">
+    <button onclick="saveM()" style="width:100%;padding:13px;background:#30d158;border:none;border-radius:10px;font-weight:bold;font-size:16px">Lưu mã PIN</button>
     <button onclick="closeM()" style="width:100%;padding:12px;margin-top:8px;background:#3a3a40;color:#fff;border:1px solid #666;border-radius:10px;font-weight:bold">Đóng</button>
-    <p style="font-size:12px;line-height:1.45;color:#a1a1aa;margin-bottom:0">Lưu ý: API Key được lưu trong trình duyệt trên thiết bị này. Không chia sẻ file có chứa khóa cá nhân cho người khác.</p>
   </div>
 </div>
 
@@ -356,13 +356,33 @@ function tab(n,e){
   document.querySelectorAll('#v1 .tab').forEach(x=>x.classList.remove('on'));
   document.getElementById('t'+n).classList.add('on');e.classList.add('on');
 }
-function openM(){document.getElementById('ki').value=localStorage.getItem('gk')||'';document.getElementById('md').style.display='flex'}
+function openM(){document.getElementById('ki').value=localStorage.getItem('pin')||'';document.getElementById('md').style.display='flex'}
 function closeM(){document.getElementById('md').style.display='none'}
 function saveM(){
-  var cleanKey = document.getElementById('ki').value.replace(/\s+/g, '');
-  localStorage.setItem('gk', cleanKey);
-  document.getElementById('md').style.display='none';
-  alert(cleanKey ? "Đã lưu API Key trên thiết bị này." : "Đã xóa API Key đã lưu.");
+  var p=document.getElementById('ki').value.trim();
+  localStorage.setItem('pin', p);
+  localStorage.removeItem('gk');
+  closeM();
+  alert(p ? "Đã lưu mã PIN." : "Đã xóa mã PIN.");
+}
+// Ngữ cảnh: 6 câu gần nhất, tự xóa sau 10 phút im lặng (khách mới)
+var chat=[], chatAt=0;
+function remember(who,text){
+  if(Date.now()-chatAt>600000) chat=[];
+  chatAt=Date.now();
+  chat.push({who:who,text:text}); chat=chat.slice(-6);
+}
+function showReplies(list){
+  var box=document.getElementById('sg'); box.innerHTML='';
+  (list||[]).forEach(function(r){
+    if(!r||!r.en) return;
+    var b=document.createElement('button'); b.className='chip'; b.style.textAlign='left';
+    b.textContent='💬 '+r.en;
+    var s=document.createElement('small'); s.style.cssText='display:block;font-weight:500;opacity:.7'; s.textContent=r.vi||'';
+    b.appendChild(s);
+    b.onclick=function(){ if(liveActive) stopLiveMic(); say(r.en, r.vi||''); };
+    box.appendChild(b);
+  });
 }
 // Chỉ hiển thị 5 lựa chọn giọng. Tên voice thực tế phụ thuộc thiết bị/trình duyệt.
 var nailVoices=[];
@@ -409,6 +429,7 @@ function previewVoice(){speakNailEnglish('Welcome to our salon. How are you doin
 if('speechSynthesis' in window){loadNailVoices();window.speechSynthesis.onvoiceschanged=loadNailVoices;}
 function reSpk(){if(lt)spk(lt,ll)}
 function say(e, v, el){
+  showReplies([]); remember('Thợ', e);
   document.getElementById('o').innerText = v;
   document.getElementById('t').innerText = e;
   lt = e;
@@ -798,158 +819,53 @@ function stopLiveMic(message) {
 function translateLiveText(textToTranslate, lang) {
   textToTranslate = String(textToTranslate || '').trim();
   if (!textToTranslate) return;
-
-  // Mỗi câu mới vô hiệu hóa yêu cầu dịch trước
   var requestId = ++liveRequestId;
+  if (liveAbort) { try { liveAbort.abort(); } catch (e) {} liveAbort = null; }
+  showReplies([]);
+  if (Date.now() - chatAt > 600000) chat = [];
+  var history = chat.slice();
+  remember(lang === 'en-US' ? 'Khách' : 'Thợ', textToTranslate);
 
-  if (liveAbort) {
-    try { liveAbort.abort(); } catch (e) {}
-    liveAbort = null;
-  }
-
-  // BƯỚC 1: Ưu tiên thư viện dịch nội bộ
-  var localAns = findLocalTranslation(textToTranslate, lang);
-
-  if (localAns) {
-    document.getElementById('t').innerText = localAns;
-    lt = localAns;
-    ll = lang === 'en-US' ? 'vi-VN' : 'en-US';
-
-    if (lang === 'vi-VN') spk(localAns, 'en-US');
-    return;
-  }
-
-  // BƯỚC 2: Không tìm thấy mới gọi Gemini
-  var k = (localStorage.getItem('gk') || '').replace(/\s+/g, '');
-
-  if (!k) {
-    document.getElementById('t').innerText =
-      'Câu này chưa có trong thư viện. Hãy cài API Key để dịch bằng AI.';
-    return;
-  }
-
-  var controller = new AbortController();
-  liveAbort = controller;
-
-  var target = lang === 'en-US'
-    ? 'Tiếng Việt'
-    : 'tiếng Anh Mỹ dùng tự nhiên trong tiệm nail';
-
-  var prompt =
-    'Bạn là phiên dịch viên hội thoại trong tiệm nail tại Mỹ. ' +
-    'Hãy dịch tự nhiên, ngắn gọn và đúng ngữ cảnh. ' +
-    'Giữ nguyên ý, giá tiền, tên dịch vụ và thuật ngữ nail cần thiết. ' +
-    'Chỉ trả về bản dịch, không giải thích. ' +
-    'Dịch sang ' + target + ': ' + textToTranslate;
-
-  document.getElementById('t').innerText = 'Đang dịch AI...';
-
-  var apiUrl =
-    'https://generativelanguage.googleapis.com/v1beta/models/' +
-    'gemini-3.5-flash-lite:generateContent';
-
-  var timedOut = false;
-
-  var timeout = setTimeout(function() {
-    timedOut = true;
-    controller.abort();
-  }, 18000);
-
-  fetch(apiUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': k
-    },
-    signal: controller.signal,
-    body: JSON.stringify({
-      contents: [{
-        parts: [{ text: prompt }]
-      }],
-      generationConfig: {
-        temperature: 0.2,
-        maxOutputTokens: 180
-      }
-    })
-  })
-  .then(async function(r) {
-    var d = await r.json();
-
-    if (!r.ok || d.error) {
-      var msg = d.error && d.error.message
-        ? d.error.message
-        : 'Mã lỗi ' + r.status;
-      throw new Error(msg);
-    }
-
-    var ans = d &&
-      d.candidates &&
-      d.candidates[0] &&
-      d.candidates[0].content &&
-      d.candidates[0].content.parts &&
-      d.candidates[0].content.parts[0] &&
-      d.candidates[0].content.parts[0].text;
-
-    if (!ans) {
-      throw new Error('Chưa nhận được bản dịch. Bạn hãy thử nói lại.');
-    }
-
-    // Chỉ hiển thị kết quả thuộc yêu cầu mới nhất
-    if (requestId !== liveRequestId) return;
-
-ans = ans.trim();
-
-// GHI NHỚ CÂU AI VỪA DỊCH
-var learnedItem;
-
-if (lang === 'en-US') {
-  learnedItem = {
-    en: textToTranslate,
-    vi: ans
-  };
-} else {
-  learnedItem = {
-    vi: textToTranslate,
-    en: ans
-  };
-}
-
-// Không lưu trùng cùng một cặp câu
-var alreadyLearned = sessionDict.some(function(item) {
-  return item.en.toLowerCase().trim() === learnedItem.en.toLowerCase().trim()
-      && item.vi.toLowerCase().trim() === learnedItem.vi.toLowerCase().trim();
-});
-
-if (!alreadyLearned) {
-  sessionDict.push(learnedItem);
-
-  // Lưu ngay để lần mở app sau vẫn còn
-  saveLearnedDict();
-}
-
-document.getElementById('t').innerText = ans;
-
+  function show(ans) {
+    document.getElementById('t').innerText = ans;
     lt = ans;
     ll = lang === 'en-US' ? 'vi-VN' : 'en-US';
-
     if (lang === 'vi-VN') spk(ans, 'en-US');
+  }
+  var local = findLocalTranslation(textToTranslate, lang);
+  var pin = localStorage.getItem('pin') || '';
+  if (!pin) {
+    if (local) show(local);
+    else document.getElementById('t').innerText = 'Câu này chưa có trong thư viện. Bấm ⚙️ Mã PIN để dịch bằng AI.';
+    return;
+  }
+  var controller = new AbortController(), timedOut = false;
+  liveAbort = controller;
+  var timeout = setTimeout(function () { timedOut = true; controller.abort(); }, 12000);
+  document.getElementById('t').innerText = 'Đang dịch AI...';
+
+  fetch('/api/translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: controller.signal,
+    body: JSON.stringify({ pin: pin, text: textToTranslate, lang: lang, history: history })
   })
-  .catch(function(err) {
+  .then(async function (r) {
+    var d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Mã lỗi ' + r.status);
     if (requestId !== liveRequestId) return;
-
-    if (err.name === 'AbortError' && !timedOut) return;
-
-    document.getElementById('t').innerText = timedOut
-      ? 'Mạng phản hồi quá chậm. Bạn hãy thử lại.'
-      : 'Chưa dịch được: ' + err.message +
-        '. Bạn có thể nói lại.';
+    show(d.translation);
+    showReplies(d.replies);
   })
-  .finally(function() {
+  .catch(function (err) {
+    if (requestId !== liveRequestId || (err.name === 'AbortError' && !timedOut)) return;
+    var why = timedOut ? 'Mạng quá chậm' : err.message;
+    if (local) { show(local); document.getElementById('o').innerText = textToTranslate + ' (bản dịch có sẵn: ' + why + ')'; }
+    else document.getElementById('t').innerText = 'Chưa dịch được: ' + why;
+  })
+  .finally(function () {
     clearTimeout(timeout);
-
-    if (liveAbort === controller) {
-      liveAbort = null;
-    }
+    if (liveAbort === controller) liveAbort = null;
   });
 }
 function scheduleLiveTranslation(lang){
@@ -1002,7 +918,7 @@ function mic(lang){
   if(liveActive && liveLang===lang){stopLiveMic('Đã dừng nghe.');return;}
   if(liveActive)stopLiveMic();
   window.speechSynthesis.cancel();
-  liveLang=lang;liveActive=true;liveFinalText='';
+  showReplies([]);liveLang=lang;liveActive=true;liveFinalText='';
   document.getElementById('o').innerText=lang==='en-US'?'Đang nghe khách nói tiếng Anh...':'Đang nghe bạn nói tiếng Việt...';
   document.getElementById('t').innerText='Bản dịch sẽ hiện ở đây khi bạn nói...';
   setMicButtons(lang);
