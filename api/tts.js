@@ -9,7 +9,7 @@ module.exports = async function (req, res) {
   try {
     const r = await fetch('https://api.fpt.ai/hmi/tts/v5', {
       method: 'POST', body: text, signal: AbortSignal.timeout(5000),
-      headers: { api_key: key, voice: process.env.FPT_VOICE || 'lannhi' }
+      headers: { api_key: key, voice: process.env.FPT_VOICE || 'fci_phuongan' }
     });
     const d = await r.json();
     if (!d.async) throw new Error('FPT từ chối');
