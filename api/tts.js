@@ -7,7 +7,7 @@ module.exports = async function (req, res) {
   if (text.length < 3) return res.status(400).json({ error: 'Câu quá ngắn' });
   const end = Date.now() + 8500;
   try {
-    const r = await fetch('https://api.fpt.ai/hmi/tts/v5', {
+    const r = await fetch('https://token-api.fpt.ai/v1/audio/speech', {
       method: 'POST', body: text, signal: AbortSignal.timeout(5000),
       headers: { api_key: key, voice: process.env.FPT_VOICE || 'fci_phuongan' }
     });
