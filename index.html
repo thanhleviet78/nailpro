@@ -161,6 +161,15 @@ html, body { font-size:16px; }
   .m-btn { font-size:12px !important; }
 }
 
+/* Dịch nhanh: gọn phần dưới, rộng ô nội dung */
+#v1 { padding-top:6px; }
+#v1 .box { flex:1 1 0 !important; }
+#v1 .tabs { margin-bottom:4px !important; }
+#v1 .tab { padding:8px 2px !important; }
+#v1 .list { flex:0 0 auto !important; height:112px !important; gap:5px; }
+#v1 .chip { padding:6px 9px; font-size:13px !important; border-width:1px; }
+#v1 .ctrls { padding-top:5px; }
+#v1 .mic { padding:10px !important; }
 </style>
 </head>
 <body>
@@ -342,6 +351,7 @@ html, body { font-size:16px; }
 <script>
 var lt="",ll="en-US",SR=window.SpeechRecognition||window.webkitSpeechRecognition,rc=SR?new SR():null;
 function setMode(m){
+  document.querySelector('.voice-bar').style.display = m===2 ? 'none' : 'flex';
   // 1 = Học từng câu (v3), 2 = Dịch nhanh (v1), 3 = Giao tiếp (v2)
   var activeView = {1:'v3', 2:'v1', 3:'v2'}[m] || 'v3';
   ['m1','m2','m3'].forEach(function(id,i){
@@ -868,7 +878,9 @@ function translateLiveText(textToTranslate, lang) {
     if (liveAbort === controller) liveAbort = null;
   });
 }
+var liveBase='';
 function finishSentence(lang){
+  liveBase='';
   var phrase=liveFinalText.trim(); liveFinalText='';
   if(liveRecognition){ liveRecognition.onresult=null; liveRecognition.onend=null; try{liveRecognition.abort()}catch(e){} liveRecognition=null; }
   stopLiveMic();
@@ -882,12 +894,12 @@ function startLiveRecognition(lang){
   rec.onresult=function(e){
     var all=[];
     for(var i=0;i<e.results.length;i++) all.push((e.results[i][0].transcript||'').trim());
-    var heard=all.join(' ').trim();
+    var heard=(liveBase+' '+all.join(' ')).trim();
     if(!heard || heard===liveFinalText) return;
     liveFinalText=heard;
     document.getElementById('o').innerText=heard;
     if(livePauseTimer)clearTimeout(livePauseTimer);
-    livePauseTimer=setTimeout(function(){finishSentence(lang)},1500);
+    livePauseTimer=setTimeout(function(){finishSentence(lang)},3000);
   };
   rec.onerror=function(e){
     if(!liveActive)return;
@@ -901,12 +913,13 @@ function startLiveRecognition(lang){
   };
   rec.onend=function(){
     if(liveRecognition===rec)liveRecognition=null;
-    if(liveActive && liveFinalText){finishSentence(lang);return;}
+    liveBase=liveFinalText;
     if(liveActive){
       liveRestartTimer=setTimeout(function(){if(liveActive)startLiveRecognition(lang)},300);
     }
   };
   try{rec.start()}catch(e){
+    if(liveFinalText){finishSentence(lang);return}
     if(liveActive){liveRestartTimer=setTimeout(function(){if(liveActive)startLiveRecognition(lang)},500)}
   }
 }
@@ -916,7 +929,7 @@ function mic(lang){
   if(liveActive && liveLang===lang){finishSentence(lang);return;}
   if(liveActive)stopLiveMic();
   window.speechSynthesis.cancel();
-  showReplies([]);liveLang=lang;liveActive=true;liveFinalText='';
+  showReplies([]);liveLang=lang;liveActive=true;liveBase='';liveFinalText='';
   document.getElementById('o').innerText=lang==='en-US'?'Đang nghe khách nói tiếng Anh...':'Đang nghe bạn nói tiếng Việt...';
   document.getElementById('t').innerText='Bản dịch sẽ hiện ở đây khi bạn nói...';
   setMicButtons(lang);
