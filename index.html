@@ -170,6 +170,8 @@ html, body { font-size:16px; }
 #v1 .chip { padding:6px 9px; font-size:13px !important; border-width:1px; }
 #v1 .ctrls { padding-top:5px; }
 #v1 .mic { padding:10px !important; }
+.voice-bar{display:none !important}
+#v1,#v2,#v3{padding-top:6px}
 </style>
 </head>
 <body>
@@ -189,7 +191,7 @@ html, body { font-size:16px; }
   <label for="voiceSelect">🎙️ Giọng đọc:</label>
   <select id="voiceSelect" onchange="saveVoiceChoice()" aria-label="Chọn một trong năm giọng đọc tiếng Anh">
     <option value="google">Google US English</option>
-    <option value="teacher">Cô giáo tiếng Anh</option>
+    <option value="teacher" selected>Cô giáo tiếng Anh</option>
     <option value="warm">Nữ Mỹ trầm ấm, trưởng thành</option>
     <option value="sweet">Nữ Mỹ nhẹ nhàng, ngọt ngào</option>
     <option value="male">Giọng nam Mỹ</option>
@@ -351,7 +353,6 @@ html, body { font-size:16px; }
 <script>
 var lt="",ll="en-US",SR=window.SpeechRecognition||window.webkitSpeechRecognition,rc=SR?new SR():null;
 function setMode(m){
-  document.querySelector('.voice-bar').style.display = m===2 ? 'none' : 'flex';
   // 1 = Học từng câu (v3), 2 = Dịch nhanh (v1), 3 = Giao tiếp (v2)
   var activeView = {1:'v3', 2:'v1', 3:'v2'}[m] || 'v3';
   ['m1','m2','m3'].forEach(function(id,i){
@@ -407,10 +408,7 @@ function loadNailVoices(){
   if(!('speechSynthesis' in window)) return;
   nailVoices=window.speechSynthesis.getVoices().filter(function(v){return /^en-US/i.test(v.lang)});
   var sel=document.getElementById('voiceSelect'); if(!sel) return;
-  var saved=localStorage.getItem('nailVoiceChoice')||'warm';
-  // Tương thích lựa chọn cũ đã lưu bằng voiceURI.
-  if(!['google','teacher','warm','sweet','male'].includes(saved)) saved='warm';
-  sel.value=saved;
+  sel.value='teacher';
 }
 function saveVoiceChoice(){var el=document.getElementById('voiceSelect');if(el)localStorage.setItem('nailVoiceChoice',el.value)}
 function chosenNailVoice(){
@@ -840,7 +838,7 @@ function translateLiveText(textToTranslate, lang) {
     document.getElementById('t').innerText = ans;
     lt = ans;
     ll = lang === 'en-US' ? 'vi-VN' : 'en-US';
-    if (lang === 'vi-VN') spk(ans, 'en-US');
+    if (lang === 'vi-VN') setTimeout(function () { if (requestId === liveRequestId) spk(ans, 'en-US'); }, 500);
   }
   var local = findLocalTranslation(textToTranslate, lang);
   var pin = localStorage.getItem('pin') || '';
@@ -929,6 +927,7 @@ function mic(lang){
   if(liveActive && liveLang===lang){finishSentence(lang);return;}
   if(liveActive)stopLiveMic();
   window.speechSynthesis.cancel();
+  var unlock=new SpeechSynthesisUtterance(' ');unlock.volume=0;window.speechSynthesis.speak(unlock);
   showReplies([]);liveLang=lang;liveActive=true;liveBase='';liveFinalText='';
   document.getElementById('o').innerText=lang==='en-US'?'Đang nghe khách nói tiếng Anh...':'Đang nghe bạn nói tiếng Việt...';
   document.getElementById('t').innerText='Bản dịch sẽ hiện ở đây khi bạn nói...';
