@@ -172,6 +172,13 @@ html, body { font-size:16px; }
 #v1 .mic { padding:10px !important; }
 .voice-bar{display:none !important}
 #v1,#v2,#v3{padding-top:6px}
+/* Học từng câu: nút gọn ở đáy, khung bài học rộng */
+#v3 .topic-picker { margin-bottom:5px; }
+#v3 .topic-picker label { display:none; }
+#v3 .topic-picker select { padding:8px 10px; }
+#v3 .card { padding:12px; }
+#ctl3 { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; padding-top:4px; flex-shrink:0; }
+#v3 #ctl3 button { min-height:46px; padding:6px 2px; font-size:15px; border-radius:12px; }
 </style>
 </head>
 <body>
@@ -325,18 +332,14 @@ html, body { font-size:16px; }
       </div>
     </div>
 
-    <div class="prac" style="margin-top:0">
-      <button id="micBtn" class="b-mic" onclick="chkSpk()">🎤 Bấm để đọc thử</button>
-      <div id="resTxt" class="res-t">1. Đọc nghĩa tiếng Việt → 2. Nghe tiếng Anh → 3. Đọc theo → 4. Tự nói lại.</div>
-      <div class="aud-r" style="margin-top:10px">
-        <button class="b-aud" onclick="playV(0.95)">🔊 Nghe chuẩn</button>
-        <button class="b-aud" onclick="playV(0.6)">🐢 Nghe chậm</button>
-      </div>
-    </div>
+    <div id="resTxt" class="res-t" style="text-align:center">Nghe mẫu → Đọc theo → Tự nói lại.</div>
   </div>
-  <div class="nav">
-    <button class="b-nav" onclick="move(-1)">⬅️ Câu trước</button>
-    <button class="b-nav" onclick="move(1)">Câu tiếp ➡️</button>
+  <div id="ctl3">
+    <button class="b-aud" style="grid-column:span 3" onclick="playV(0.95)">🔊 Nghe chuẩn</button>
+    <button class="b-aud" style="grid-column:span 3" onclick="playV(0.6)">🐢 Nghe chậm</button>
+    <button class="b-nav" style="grid-column:span 2" onclick="move(-1)">⬅️ Trước</button>
+    <button id="micBtn" class="b-mic" style="grid-column:span 2" onclick="chkSpk()">🎤 Đọc thử</button>
+    <button class="b-nav" style="grid-column:span 2" onclick="move(1)">Tiếp ➡️</button>
   </div>
 </div>
 
@@ -1027,11 +1030,11 @@ function playV(r){
 function chkSpk(){
   if(!rc)return alert("Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Bạn vẫn có thể nghe mẫu và luyện đọc theo.");
   var b=document.getElementById('micBtn'),rs=document.getElementById('resTxt');
-  b.classList.add('rec');b.innerText="👂 Đang nghe bạn đọc...";rs.innerText="Hãy đọc rõ ràng câu tiếng Anh...";
+  b.classList.add('rec');b.innerText="👂 Đang nghe";rs.innerText="Hãy đọc rõ ràng câu tiếng Anh...";
   try{rc.abort()}catch(e){}
   rc.lang='en-US';
   rc.onresult=function(e){
-    b.classList.remove('rec');b.innerText="🎤 Bấm để đọc thử";
+    b.classList.remove('rec');b.innerText="🎤 Đọc thử";
     var sp=e.results.item(0).item(0).transcript;
     var tg=data[cat][idx].en.toLowerCase().replace(/[^a-z0-9 ]/g,"");
     var cs=sp.toLowerCase().replace(/[^a-z0-9 ]/g,"");
@@ -1042,9 +1045,9 @@ function chkSpk(){
     else if(sc>=50){rs.style.color="#ffd60a";rs.innerText="👍 Hệ thống nghe được một phần ("+sc+"%): \""+sp+"\". Bạn thử lại nhé!"}
     else{rs.style.color="#ff453a";rs.innerText="Hệ thống chưa nghe rõ ("+sc+"%): \""+sp+"\". Hãy nghe mẫu chậm rồi thử lại."}
   };
-  rc.onerror=function(){b.classList.remove('rec');b.innerText="🎤 Bấm để đọc thử";rs.innerText="Không nghe rõ, bạn hãy bấm và đọc lại nhé."};
-  rc.onend=function(){b.classList.remove('rec');if(b.innerText.indexOf("Đang nghe")!==-1)b.innerText="🎤 Bấm để đọc thử";};
-  try { rc.start(); } catch(err) { b.classList.remove('rec');b.innerText="🎤 Bấm để đọc thử";rs.innerText="Không thể bắt đầu ghi âm. Hãy kiểm tra quyền micro của trình duyệt."; }
+  rc.onerror=function(){b.classList.remove('rec');b.innerText="🎤 Đọc thử";rs.innerText="Không nghe rõ, bạn hãy bấm và đọc lại nhé."};
+  rc.onend=function(){b.classList.remove('rec');if(b.innerText.indexOf("Đang nghe")!==-1)b.innerText="🎤 Đọc thử";};
+  try { rc.start(); } catch(err) { b.classList.remove('rec');b.innerText="🎤 Đọc thử";rs.innerText="Không thể bắt đầu ghi âm. Hãy kiểm tra quyền micro của trình duyệt."; }
 }
 render();
 document.querySelectorAll('.b-aud, .b-nav, .b-mic, .mic').forEach(function(btn){
