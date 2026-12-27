@@ -4,7 +4,7 @@ module.exports = async function (req, res) {
   }
 
   const key = process.env.FPT_API_KEY;
-  const pin = process.env.APP_PIN;
+  const pin = process.env.FPT_TTS_PIN;
   const body = req.body || {};
 
   if (!key || !pin) {
