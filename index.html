@@ -435,13 +435,30 @@ function chosenNailVoice(){
   return nailVoices[0]||null;
 }
 function speakNailEnglish(text,rate){
+  stopVi();
   if(!('speechSynthesis' in window)) return alert('Trình duyệt này chưa hỗ trợ đọc tiếng Anh.');
   window.speechSynthesis.cancel();
   var u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate||0.90;u.pitch=(document.getElementById('voiceSelect')&&document.getElementById('voiceSelect').value==='male')?0.88:0.96;
   var voice=chosenNailVoice();if(voice)u.voice=voice;
   window.speechSynthesis.speak(u);
 }
-function spk(x,l){if(/^en/i.test(l)){speakNailEnglish(x,0.90);return}window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(x);u.lang=l;u.rate=.95;window.speechSynthesis.speak(u)}
+// Giọng nữ miền Nam (FPT.AI). Lỗi thì dùng giọng iPhone
+var viPlayer=new Audio(), viReady=false, viSeq=0;
+var SILENT='data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
+document.addEventListener('touchend',function(){ if(viReady)return; viReady=true; viPlayer.src=SILENT; var p=viPlayer.play(); if(p)p.catch(function(){viReady=false}); },{passive:true});
+function stopVi(){ viSeq++; viPlayer.pause(); }
+function phoneSpeakVi(x){ window.speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(x); u.lang='vi-VN'; u.rate=.95; window.speechSynthesis.speak(u); }
+function speakVi(x){
+  stopVi(); var seq=viSeq, pin=localStorage.getItem('pin')||'';
+  if(!pin) return phoneSpeakVi(x);
+  var c=new AbortController(), timer=setTimeout(function(){c.abort()},10000);
+  fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,body:JSON.stringify({pin:pin,text:x})})
+  .then(function(r){ if(!r.ok) throw new Error('tts'); return r.blob(); })
+  .then(function(blob){ if(seq!==viSeq) return; viPlayer.src=URL.createObjectURL(blob); return viPlayer.play(); })
+  .catch(function(){ if(seq===viSeq) phoneSpeakVi(x); })
+  .finally(function(){ clearTimeout(timer); });
+}
+function spk(x,l){stopVi();if(/^vi/i.test(l)){speakVi(x);return}if(/^en/i.test(l)){speakNailEnglish(x,0.90);return}window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(x);u.lang=l;u.rate=.95;window.speechSynthesis.speak(u)}
 function previewVoice(){speakNailEnglish('Welcome to our salon. How are you doing today? Would you like acrylic or dip powder?',0.90)}
 if('speechSynthesis' in window){loadNailVoices();window.speechSynthesis.onvoiceschanged=loadNailVoices;}
 function reSpk(){if(lt)spk(lt,ll)}
@@ -847,7 +864,7 @@ function translateLiveText(textToTranslate, lang) {
     document.getElementById('t').innerText = ans;
     lt = ans;
     ll = lang === 'en-US' ? 'vi-VN' : 'en-US';
-    if (lang === 'vi-VN') setTimeout(function () { if (requestId === liveRequestId) spk(ans, 'en-US'); }, 500);
+    setTimeout(function () { if (requestId === liveRequestId) spk(ans, ll); }, 500);
   }
   var local = findLocalTranslation(textToTranslate, lang);
   var pin = localStorage.getItem('pin') || '';
@@ -937,7 +954,7 @@ function mic(lang){
   if(liveActive)stopLiveMic();
   window.speechSynthesis.cancel();
   var unlock=new SpeechSynthesisUtterance(' ');unlock.volume=0;window.speechSynthesis.speak(unlock);
-  showReplies([]);liveLang=lang;liveActive=true;liveBase='';liveFinalText='';
+  stopVi();showReplies([]);liveLang=lang;liveActive=true;liveBase='';liveFinalText='';
   document.getElementById('o').innerText=lang==='en-US'?'Đang nghe khách nói tiếng Anh...':'Đang nghe bạn nói tiếng Việt...';
   document.getElementById('t').innerText='Bản dịch sẽ hiện ở đây khi bạn nói...';
   setMicButtons(lang);
