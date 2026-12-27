@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Nail Pro</title>
+<meta name="theme-color" content="#09090b">
+<meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-title" content="Nail Pro">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="image_a224b138.png">
@@ -179,6 +181,10 @@ html, body { font-size:16px; }
 #v3 .card { padding:12px; }
 #ctl3 { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; padding-top:4px; flex-shrink:0; }
 #v3 #ctl3 button { min-height:46px; padding:6px 2px; font-size:15px; border-radius:12px; }
+/* 3 tab chính: cùng kiểu bo tròn, chỉ đổi màu khi chọn */
+.mode-bar .m-btn { -webkit-appearance:none; appearance:none; border-radius:14px; border:2px solid #52525b; background:#27272a; color:#fff; font-weight:700; }
+.mode-bar .m-btn.on { background:#ff2d55; border-color:#ff8fa3; color:#fff; }
+html { background:#09090b; }
 </style>
 </head>
 <body>
