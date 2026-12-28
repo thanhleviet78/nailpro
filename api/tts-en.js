@@ -43,7 +43,7 @@ module.exports = async (req, res) => {
         headers: {
           "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json",
-          "model": "s3-pro-free"
+          "model": "s3-pro"
         },
         body: JSON.stringify({
           text: text,
