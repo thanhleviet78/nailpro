@@ -1,81 +1,32 @@
-
+// Đọc tiếng Việt bằng Gemini TTS, dùng chung GEMINI_API_KEY và APP_PIN
 module.exports = async function (req, res) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Chỉ hỗ trợ POST" });
-  }
-
-  const key = process.env.FPT_API_KEY;
-  const pin = process.env.FPT_TTS_PIN;
-  const body = req.body || {};
-
-  if (!key || !pin) {
-    return res.status(500).json({
-      error: "Thiếu FPT_API_KEY hoặc FPT_TTS_PIN trên Vercel"
-    });
-  }
-
-  if (String(body.pin || "").trim() !== String(pin).trim()) {
-    return res.status(401).json({ error: "Sai mã PIN FPT" });
-  }
-
-  const input = String(body.text || "").trim().slice(0, 500);
-
-  if (input.length < 3) {
-    return res.status(400).json({ error: "Câu đọc quá ngắn" });
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
-
+  const key = process.env.GEMINI_API_KEY, pin = process.env.APP_PIN, b = req.body || {};
+  if (req.method !== 'POST' || !key || !pin) return res.status(500).json({ error: 'Chưa cài đặt' });
+  if (b.pin !== pin) { await new Promise(r => setTimeout(r, 1500)); return res.status(401).json({ error: 'Sai mã PIN' }); }
+  const text = String(b.text || '').trim().slice(0, 500);
+  if (!text) return res.status(400).json({ error: 'Chưa có nội dung' });
+  const model = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts';
   try {
-    const response = await fetch(
-      "https://mkp-api.fptcloud.com/v1/audio/speech",
-      {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          "Authorization": "Bearer " + key,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: "FPT.TTS-pro",
-          input: input,
-          voice: "fci_phuongan",
-          response_format: "mp3",
-          speed: 0.9
-        })
-      }
-    );
-
-    if (!response.ok) {
-      const detail = await response.text();
-      return res.status(response.status).json({
-        error: "FPT.AI báo lỗi",
-        detail: detail.slice(0, 500)
-      });
-    }
-
-    const audio = Buffer.from(await response.arrayBuffer());
-
-    if (!audio.length) {
-      return res.status(502).json({
-        error: "FPT trả về âm thanh rỗng"
-      });
-    }
-
-    res.setHeader("Content-Type", "audio/mpeg");
-    res.setHeader("Cache-Control", "no-store");
-
-    return res.status(200).send(audio);
-
-  } catch (error) {
-    return res.status(502).json({
-      error: error.name === "AbortError"
-        ? "FPT phản hồi quá lâu"
-        : "Không kết nối được FPT",
-      detail: error.message
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      signal: AbortSignal.timeout(9000),
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: text,
+          speech_metadata: { style: 'Vietnamese with a Southern (Saigon) accent, warm and friendly' } }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { voice: process.env.GEMINI_VOICE || 'Aoede' } }
+        }
+      })
     });
-  } finally {
-    clearTimeout(timer);
+    const d = await r.json();
+    if (!r.ok) throw new Error((d.error && d.error.message) || r.status);
+    const audio = d.candidates[0].content.parts[0].inlineData.data; // tệp WAV
+    res.setHeader('Content-Type', 'audio/wav');
+    return res.status(200).send(Buffer.from(audio, 'base64'));
+  } catch (e) {
+    console.error('TTS:', e.message); // xem ở Vercel > Logs
+    return res.status(502).json({ error: 'Không tạo được giọng đọc' });
   }
 };
