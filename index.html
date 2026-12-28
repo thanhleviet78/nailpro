@@ -906,6 +906,7 @@ function translateLiveText(textToTranslate, lang) {
 }
 var liveBase='';
 function finishSentence(lang){
+  liveActive=false; setMicButtons(''); clearTimeout(micMax);
   clearTimeout(micWatch);
   liveBase='';
   var phrase=liveFinalText.trim(); liveFinalText='';
@@ -921,8 +922,10 @@ function startLiveRecognition(lang){
   rec.onresult=function(e){
     var all=[];
     for(var i=0;i<e.results.length;i++) all.push((e.results[i][0].transcript||'').trim());
-    var heard=(liveBase+' '+all.join(' ')).trim();
-    if(!heard || heard===liveFinalText) return;
+    var now=all.join(' ').trim();
+    var key=function(s){return s.toLowerCase().replace(/[.,!?…]/g,'').replace(/\s+/g,' ').trim()};
+    var heard=(liveBase && key(now).indexOf(key(liveBase))!==0) ? liveBase+' '+now : now;
+    if(!heard || key(heard)===key(liveFinalText)) return;
     liveFinalText=heard;
     document.getElementById('o').innerText=heard;
     if(livePauseTimer)clearTimeout(livePauseTimer);
@@ -963,10 +966,12 @@ function mic(lang){
   setMicButtons(lang);
   var mine=liveRecognition=null;
   setTimeout(function(){ if(liveActive && liveLang===lang && !liveRecognition) startLiveRecognition(lang); },400);
+  clearTimeout(micMax);
+  micMax=setTimeout(function(){ if(liveActive) finishSentence(lang); },20000);
   clearTimeout(micWatch);
   micWatch=setTimeout(function(){ if(liveActive && !liveFinalText){ finishSentence(lang); document.getElementById('o').innerText='Chưa nghe được. Bấm lại để nói.'; } },8000);
 }
-var micWatch=null;
+var micWatch=null, micMax=null;
 var data=[
   [
     {vi:"Chào bạn! Hôm nay bạn khỏe không?",en:"Hi! How are you today?",ph:"Hai! Hao a diu tơ-đây?"},
