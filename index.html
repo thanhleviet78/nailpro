@@ -202,8 +202,12 @@ html { background:#09090b; }
 </div>
 <div class="voice-bar" aria-label="Cài đặt giọng đọc">
   <label for="voiceSelect">🎙️ Giọng đọc:</label>
-  <select id="voiceSelect" onchange="saveVoiceChoice()">
-    <option value="teacher">Cô giáo tiếng Anh</option>
+  <select id="voiceSelect" onchange="saveVoiceChoice()" aria-label="Chọn một trong năm giọng đọc tiếng Anh">
+    <option value="google">Google US English</option>
+    <option value="teacher" selected>Cô giáo tiếng Anh</option>
+    <option value="warm">Nữ Mỹ trầm ấm, trưởng thành</option>
+    <option value="sweet">Nữ Mỹ nhẹ nhàng, ngọt ngào</option>
+    <option value="male">Giọng nam Mỹ</option>
   </select>
   <button type="button" onclick="previewVoice()">▶ Nghe thử</button>
 </div>
@@ -402,30 +406,19 @@ function showReplies(list){
 }
 // Chỉ hiển thị 5 lựa chọn giọng. Tên voice thực tế phụ thuộc thiết bị/trình duyệt.
 var nailVoices=[];
-var nailVoiceProfiles = {
-  teacher: {
-    patterns: [
-      /jenny/i,
-      /aria/i,
-      /samantha/i,
-      /zira/i,
-      /susan/i,
-      /female|woman/i
-    ],
-    fallback: [/en-us/i]
-  }
+var nailVoiceProfiles={
+  google:{patterns:[/google us english/i,/google.*(en-us|english.*us)/i],fallback:[/en-us/i]},
+  teacher:{patterns:[/jenny/i,/aria/i,/samantha/i,/zira/i,/susan/i,/female|woman/i],fallback:[/en-us/i]},
+  warm:{patterns:[/samantha/i,/susan/i,/zira/i,/aria/i,/female|woman/i],fallback:[/en-us/i]},
+  sweet:{patterns:[/ava/i,/jenny/i,/aria/i,/samantha/i,/female|woman/i],fallback:[/en-us/i]},
+  male:{patterns:[/guy/i,/david/i,/mark/i,/alex/i,/daniel/i,/male|man/i],fallback:[/en-us/i]}
 };
-    function loadNailVoices(){
-      if(!('speechSynthesis' in window)) return;
-
-      nailVoices=window.speechSynthesis.getVoices()
-        .filter(function(v){return /^en-US/i.test(v.lang)});
-
-      var sel=document.getElementById('voiceSelect');
-      if(sel) sel.value='teacher';
-
-      localStorage.setItem('nailVoiceChoice','teacher');
-    }
+function loadNailVoices(){
+  if(!('speechSynthesis' in window)) return;
+  nailVoices=window.speechSynthesis.getVoices().filter(function(v){return /^en-US/i.test(v.lang)});
+  var sel=document.getElementById('voiceSelect'); if(!sel) return;
+  sel.value='teacher';
+}
 function saveVoiceChoice(){var el=document.getElementById('voiceSelect');if(el)localStorage.setItem('nailVoiceChoice',el.value)}
 function chosenNailVoice(){
   var sel=document.getElementById('voiceSelect'),key=sel?sel.value:'warm';
@@ -453,85 +446,21 @@ function speakNailEnglish(text,rate){
 var viPlayer=new Audio(), viReady=false, viSeq=0;
 var SILENT='data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
 document.addEventListener('touchend',function(){ if(viReady)return; viReady=true; viPlayer.src=SILENT; var p=viPlayer.play(); if(p)p.catch(function(){viReady=false}); },{passive:true});
-function stopVi(){
-  viSeq++;
-  viPlayer.pause();
-  window.speechSynthesis.cancel();
-}
-
+function freeVi(){ var u=viPlayer.getAttribute('src'); if(!u)return; viPlayer.pause(); viPlayer.removeAttribute('src'); viPlayer.load(); if(u.indexOf('blob:')===0)URL.revokeObjectURL(u); }
+function stopVi(){ viSeq++; freeVi(); }
+viPlayer.onended=freeVi;
+function phoneSpeakVi(x){ window.speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(x); u.lang='vi-VN'; u.rate=.95; window.speechSynthesis.speak(u); }
 function speakVi(x){
-  stopVi();
-
-  var seq=viSeq;
-  var pin=localStorage.getItem('pin')||'';
-
-  // Không có PIN thì không sử dụng giọng đọc thiết bị.
-  if(!pin){
-    alert('Bạn hãy nhập mã PIN để sử dụng giọng đọc FPT.');
-    return;
-  }
-
-  var controller=new AbortController();
-
-  var timer=setTimeout(function(){
-    controller.abort();
-  },15000);
-
-  fetch('/api/tts',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    signal:controller.signal,
-    body:JSON.stringify({
-      pin:pin,
-      text:x
-    })
-  })
-  .then(function(r){
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    return r.blob();
-  })
-  .then(function(blob){
-    if(seq!==viSeq) return;
-
-    if(!blob || !blob.size){
-      throw new Error('Âm thanh rỗng');
-    }
-
-    viPlayer.src=URL.createObjectURL(blob);
-    return viPlayer.play();
-  })
-  .catch(function(err){
-    if(seq===viSeq){
-      alert(
-        'Không phát được giọng FPT. '+
-        'Hãy kiểm tra PIN, FPT_API_KEY và API /api/tts. '+
-        (err.message||'Lỗi kết nối')
-      );
-    }
-  })
-  .finally(function(){
-    clearTimeout(timer);
-  });
+  stopVi(); var seq=viSeq, pin=localStorage.getItem('pin')||'';
+  if(!pin) return phoneSpeakVi(x);
+  var c=new AbortController(), timer=setTimeout(function(){c.abort()},10000);
+  fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,body:JSON.stringify({pin:pin,text:x})})
+  .then(function(r){ if(!r.ok) throw new Error('tts'); return r.blob(); })
+  .then(function(blob){ if(seq!==viSeq) return; viPlayer.src=URL.createObjectURL(blob); return viPlayer.play(); })
+  .catch(function(){ if(seq===viSeq) phoneSpeakVi(x); })
+  .finally(function(){ clearTimeout(timer); });
 }
-    function spk(x,l){
-      if(/^vi/i.test(l)){
-        speakVi(x);
-        return;
-      }
-
-      stopVi();
-      window.speechSynthesis.cancel();
-
-      if(/^en/i.test(l)){
-        speakNailEnglish(x,0.90);
-        return;
-      }
-
-      var u = new SpeechSynthesisUtterance(x);
-      u.lang = l;
-      u.rate = 0.95;
-      window.speechSynthesis.speak(u);
-    }
+function spk(x,l){stopVi();if(/^vi/i.test(l)){speakVi(x);return}if(/^en/i.test(l)){speakNailEnglish(x,0.90);return}window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(x);u.lang=l;u.rate=.95;window.speechSynthesis.speak(u)}
 function previewVoice(){speakNailEnglish('Welcome to our salon. How are you doing today? Would you like acrylic or dip powder?',0.90)}
 if('speechSynthesis' in window){loadNailVoices();window.speechSynthesis.onvoiceschanged=loadNailVoices;}
 function reSpk(){if(lt)spk(lt,ll)}
@@ -977,6 +906,7 @@ function translateLiveText(textToTranslate, lang) {
 }
 var liveBase='';
 function finishSentence(lang){
+  clearTimeout(micWatch);
   liveBase='';
   var phrase=liveFinalText.trim(); liveFinalText='';
   if(liveRecognition){ liveRecognition.onresult=null; liveRecognition.onend=null; try{liveRecognition.abort()}catch(e){} liveRecognition=null; }
@@ -1031,8 +961,12 @@ function mic(lang){
   document.getElementById('o').innerText=lang==='en-US'?'Đang nghe khách nói tiếng Anh...':'Đang nghe bạn nói tiếng Việt...';
   document.getElementById('t').innerText='Bản dịch sẽ hiện ở đây khi bạn nói...';
   setMicButtons(lang);
-  startLiveRecognition(lang);
+  var mine=liveRecognition=null;
+  setTimeout(function(){ if(liveActive && liveLang===lang && !liveRecognition) startLiveRecognition(lang); },400);
+  clearTimeout(micWatch);
+  micWatch=setTimeout(function(){ if(liveActive && !liveFinalText){ finishSentence(lang); document.getElementById('o').innerText='Chưa nghe được. Bấm lại để nói.'; } },8000);
 }
+var micWatch=null;
 var data=[
   [
     {vi:"Chào bạn! Hôm nay bạn khỏe không?",en:"Hi! How are you today?",ph:"Hai! Hao a diu tơ-đây?"},
