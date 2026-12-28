@@ -434,7 +434,26 @@ function chosenNailVoice(){
   }
   return nailVoices[0]||null;
 }
+// Giọng Laura (Fish Audio). Câu đã đọc được nhớ lại để đỡ chờ và đỡ tốn lượt
+var enCache={};
 function speakNailEnglish(text,rate){
+  stopVi(); window.speechSynthesis && window.speechSynthesis.cancel();
+  var seq=viSeq, pin=localStorage.getItem('pin')||'';
+  if(!pin) return phoneSpeakEn(text,rate);
+  var c=new AbortController(), timer=setTimeout(function(){c.abort()},10000);
+  var get=enCache[text] ? Promise.resolve(enCache[text]) :
+    fetch('/api/tts-en',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,body:JSON.stringify({pin:pin,text:text})})
+    .then(function(r){ if(!r.ok) throw new Error('tts'); return r.blob(); });
+  get.then(function(blob){
+    enCache[text]=blob; if(seq!==viSeq) return;
+    viPlayer.src=URL.createObjectURL(blob);
+    viPlayer.playbackRate=rate<0.8 ? 0.7 : 1;
+    return viPlayer.play();
+  })
+  .catch(function(){ if(seq===viSeq) phoneSpeakEn(text,rate); })
+  .finally(function(){ clearTimeout(timer); });
+}
+function phoneSpeakEn(text,rate){
   stopVi();
   if(!('speechSynthesis' in window)) return alert('Trình duyệt này chưa hỗ trợ đọc tiếng Anh.');
   window.speechSynthesis.cancel();
