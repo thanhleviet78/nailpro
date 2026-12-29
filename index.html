@@ -1296,7 +1296,7 @@ function rpAsk(){
     line.onclick=function(){ speakNailEnglish(d.customer,0.8) };
     var s=d.suggest;
     if(s&&s.en){
-      var tip=rpAdd('💡 Bạn có thể trả lời (chạm để nghe):\n'+s.en+'\n🗣 '+(s.read||'')+'\n'+(s.vi||''),'#30d158');
+      var tip=rpAdd('💡 '+s.en+'\n'+(s.vi||''),'#30d158');
       tip.onclick=function(){ if(rpRec) rpStop(); speakNailEnglish(s.en,0.8) };
     }
     speakNailEnglish(d.customer,0.9);
