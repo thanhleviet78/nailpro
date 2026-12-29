@@ -15,21 +15,27 @@ module.exports = async function (req, res) {
     'Luôn gợi ý 1 câu để THỢ trả lời câu vừa nói của khách: tiếng Anh rất dễ, tối đa 10 từ, không tự bịa giá tiền; kèm nghĩa tiếng Việt.\n' +
     'Trả về JSON: {"customer":"...","customer_vi":"...","feedback":"...","better":"...","suggest":{"en":"...","vi":"..."}}';
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  try {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(9000),
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 800 } })
-    });
-    const d = await r.json();
-    if (!r.ok) throw new Error((d.error && d.error.message) || r.status);
-    const out = JSON.parse(d.candidates[0].content.parts.map(p => p.text || '').join(''));
-    if (!out.customer) throw new Error('thiếu câu');
-    return res.status(200).json(out);
-  } catch (e) {
-    console.error('ROLEPLAY:', e.message);
-    return res.status(502).json({ error: 'AI chưa trả lời được, hãy thử lại' });
+  // Lỗi thì tự thử lại một lần
+  let last;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        signal: AbortSignal.timeout(i ? 4500 : 5500),
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2048 } })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(r.status + ' ' + ((d.error && d.error.message) || ''));
+      const raw = d.candidates[0].content.parts.map(p => p.text || '').join('');
+      const out = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+      if (!out.customer) throw new Error('thiếu câu của khách');
+      return res.status(200).json(out);
+    } catch (e) {
+      last = e;
+      console.error('ROLEPLAY:', e.message);
+    }
   }
+  return res.status(502).json({ error: 'AI lỗi: ' + String(last.message || last).slice(0, 160) });
 };
