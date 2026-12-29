@@ -185,6 +185,17 @@ html, body { font-size:16px; }
 .mode-bar .m-btn { -webkit-appearance:none; appearance:none; border-radius:14px; border:2px solid #52525b; background:#27272a; color:#fff; font-weight:700; }
 .mode-bar .m-btn.on { background:#ff2d55; border-color:#ff8fa3; color:#fff; }
 html { background:#09090b; }
+/* Đóng vai */
+.mode-bar { display:grid !important; grid-template-columns:repeat(4,1fr) !important; gap:4px !important; }
+.mode-bar .m-btn { font-size:11px !important; padding-left:1px !important; padding-right:1px !important; min-width:0; }
+#v4 { display:none; flex:1; min-height:0; flex-direction:column; gap:6px; padding-top:6px; }
+#v4.on { display:flex; }
+#rpScene { padding:10px; font-size:15px; border-radius:12px; background:#27272a; color:#fff; }
+#rpLog { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; background:#18181b; border:1px solid #3f3f46; border-radius:14px; padding:10px; color:#fff; font-size:15px; }
+#rpLog > div { margin-bottom:8px; padding:8px 10px; border-radius:10px; background:#27272a; white-space:pre-line; }
+#rpBar { display:grid; grid-template-columns:1fr 2fr; gap:8px; }
+#rpBar button { min-height:48px; border:0; border-radius:12px; background:#3f3f46; color:#fff; font-size:16px; font-weight:700; }
+#rpBar #rpMic { background:#0a84ff; }
 </style>
 </head>
 <body>
@@ -199,6 +210,7 @@ html { background:#09090b; }
   <button id="m1" class="m-btn on" onclick="setMode(1)">📘 Học từng câu</button>
   <button id="m2" class="m-btn" onclick="setMode(2)">🎙️ Dịch nhanh</button>
   <button id="m3" class="m-btn" onclick="setMode(3)">💬 Giao tiếp</button>
+  <button id="m4" class="m-btn" onclick="setMode(4)">🎭 Đóng vai</button>
 </div>
 <div class="voice-bar" aria-label="Cài đặt giọng đọc">
   <label for="voiceSelect">🎙️ Giọng đọc:</label>
@@ -349,6 +361,20 @@ html { background:#09090b; }
   </div>
 </div>
 
+<div id="v4">
+  <select id="rpScene" onchange="rpReset()">
+    <option value="A new customer wants a pedicure but has only 30 minutes.">1. Khách vội làm móng chân</option>
+    <option value="A customer asks about prices for acrylic, gel and dip powder.">2. Khách hỏi giá</option>
+    <option value="A customer is not happy with the color and the shape.">3. Khách không ưng màu, dáng</option>
+    <option value="A friendly regular customer makes small talk during a manicure.">4. Khách quen trò chuyện</option>
+  </select>
+  <div id="rpLog"></div>
+  <div id="rpBar">
+    <button onclick="rpReset();rpAsk()">▶️ Bắt đầu</button>
+    <button id="rpMic" onclick="rpTalk()">🎤 Trả lời</button>
+  </div>
+</div>
+
 <div id="md">
   <div class="mb">
     <b style="font-size:19px">Dịch bằng AI</b>
@@ -363,11 +389,12 @@ html { background:#09090b; }
 var lt="",ll="en-US",SR=window.SpeechRecognition||window.webkitSpeechRecognition,rc=SR?new SR():null;
 function setMode(m){
   // 1 = Học từng câu (v3), 2 = Dịch nhanh (v1), 3 = Giao tiếp (v2)
-  var activeView = {1:'v3', 2:'v1', 3:'v2'}[m] || 'v3';
-  ['m1','m2','m3'].forEach(function(id,i){
+  var activeView = {1:'v3', 2:'v1', 3:'v2', 4:'v4'}[m] || 'v3';
+  ['m1','m2','m3','m4'].forEach(function(id,i){
     document.getElementById(id).classList.toggle('on', i+1===m);
   });
-  ['v1','v2','v3'].forEach(function(id){
+  if(liveActive) stopLiveMic(); rpStop();
+  ['v1','v2','v3','v4'].forEach(function(id){
     document.getElementById(id).classList.toggle('on', id===activeView);
   });
 }
@@ -445,11 +472,21 @@ function speakNailEnglish(text,rate){
 // Giọng nữ miền Nam (FPT.AI). Lỗi thì dùng giọng iPhone
 var viPlayer=new Audio(), viReady=false, viSeq=0;
 var SILENT='data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
+document.addEventListener('touchend',function(){ if(viReady)return; viReady=true; viPlayer.src=SILENT; var p=viPlayer.play(); if(p)p.catch(function(){viReady=false}); },{passive:true});
 function freeVi(){ var u=viPlayer.getAttribute('src'); if(!u)return; viPlayer.pause(); viPlayer.removeAttribute('src'); viPlayer.load(); if(u.indexOf('blob:')===0)URL.revokeObjectURL(u); }
 function stopVi(){ viSeq++; freeVi(); }
 viPlayer.onended=freeVi;
 function phoneSpeakVi(x){ window.speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(x); u.lang='vi-VN'; u.rate=.95; window.speechSynthesis.speak(u); }
-function speakVi(x){ stopVi(); phoneSpeakVi(x); }
+function speakVi(x){
+  stopVi(); var seq=viSeq, pin=localStorage.getItem('pin')||'';
+  if(!pin) return phoneSpeakVi(x);
+  var c=new AbortController(), timer=setTimeout(function(){c.abort()},10000);
+  fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,body:JSON.stringify({pin:pin,text:x})})
+  .then(function(r){ if(!r.ok) throw new Error('tts'); return r.blob(); })
+  .then(function(blob){ if(seq!==viSeq) return; viPlayer.src=URL.createObjectURL(blob); return viPlayer.play(); })
+  .catch(function(){ if(seq===viSeq) phoneSpeakVi(x); })
+  .finally(function(){ clearTimeout(timer); });
+}
 function spk(x,l){stopVi();if(/^vi/i.test(l)){speakVi(x);return}if(/^en/i.test(l)){speakNailEnglish(x,0.90);return}window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(x);u.lang=l;u.rate=.95;window.speechSynthesis.speak(u)}
 function previewVoice(){speakNailEnglish('Welcome to our salon. How are you doing today? Would you like acrylic or dip powder?',0.90)}
 if('speechSynthesis' in window){loadNailVoices();window.speechSynthesis.onvoiceschanged=loadNailVoices;}
@@ -1226,6 +1263,64 @@ function tab2(n, el){
   el.classList.add('on');
   document.querySelectorAll('#v2 .list').forEach(function(l){ l.classList.remove('on'); });
   document.getElementById('g'+n).classList.add('on');
+}
+</script>
+<script>
+var rpHist=[], rpRec=null, rpTimer=null, rpText='', rpSeq=0, rpBusy=false;
+function rpAdd(text,color){
+  var box=document.getElementById('rpLog'), d=document.createElement('div');
+  d.textContent=text; if(color)d.style.borderLeft='4px solid '+color;
+  box.appendChild(d); box.scrollTop=box.scrollHeight; return d;
+}
+function rpStop(){
+  clearTimeout(rpTimer);
+  if(rpRec){ rpRec.onresult=rpRec.onend=rpRec.onerror=null; try{rpRec.abort()}catch(e){} rpRec=null; }
+  document.getElementById('rpMic').textContent='🎤 Trả lời';
+}
+function rpReset(){ rpSeq++; rpBusy=false; rpStop(); rpHist=[]; document.getElementById('rpLog').innerHTML=''; }
+function rpUnlock(){ if(window.speechSynthesis){ var u=new SpeechSynthesisUtterance(' '); u.volume=0; window.speechSynthesis.speak(u); } }
+function rpAsk(){
+  var pin=localStorage.getItem('pin')||'';
+  if(!pin){ rpAdd('Bấm ⚙️ Mã PIN trước khi luyện.'); return; }
+  rpUnlock(); rpBusy=true;
+  var seq=rpSeq, wait=rpAdd('Khách đang trả lời...'), c=new AbortController(), k=setTimeout(function(){c.abort()},12000);
+  fetch('/api/roleplay',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,
+    body:JSON.stringify({pin:pin,scene:document.getElementById('rpScene').value,history:rpHist})})
+  .then(async function(r){
+    var d=await r.json(); if(!r.ok) throw new Error(d.error||r.status);
+    if(seq!==rpSeq) return;
+    wait.remove();
+    if(d.feedback) rpAdd('📝 '+d.feedback+(d.better?'\n✅ '+d.better:''),'#ffb703');
+    rpHist.push({who:'customer',text:d.customer});
+    var line=rpAdd('👩 '+d.customer+'\n'+(d.customer_vi||''),'#00f5d4');
+    line.onclick=function(){ speakNailEnglish(d.customer,0.8) };
+    speakNailEnglish(d.customer,0.9);
+  })
+  .catch(function(e){ if(seq===rpSeq) wait.textContent='Lỗi: '+(e.name==='AbortError'?'mạng quá chậm':e.message)+'. Bấm Trả lời để nói lại.'; })
+  .finally(function(){ clearTimeout(k); if(seq===rpSeq) rpBusy=false; });
+}
+function rpDone(){
+  var said=rpText.trim(); rpText=''; rpStop();
+  if(!said) return;
+  rpHist.push({who:'you',text:said}); rpAdd('💅 '+said,'#ff2d55'); rpAsk();
+}
+function rpTalk(){
+  if(rpRec) return rpDone();
+  if(rpBusy) return;
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ rpAdd('Máy này không hỗ trợ micro trên web.'); return; }
+  stopVi(); window.speechSynthesis.cancel(); rpUnlock(); rpText='';
+  var r=new SR(); rpRec=r; r.lang='en-US'; r.continuous=true; r.interimResults=true;
+  r.onresult=function(e){
+    var all=[]; for(var i=0;i<e.results.length;i++) all.push(e.results[i][0].transcript.trim());
+    var now=all.join(' '); if(now===rpText) return;
+    rpText=now; clearTimeout(rpTimer); rpTimer=setTimeout(rpDone,3000);
+  };
+  r.onerror=function(){ if(!rpText){ rpStop(); rpAdd('Chưa nghe được, bấm lại.'); } };
+  r.onend=function(){ rpText?rpDone():rpStop(); };
+  document.getElementById('rpMic').textContent='⏹ Nói xong';
+  rpTimer=setTimeout(rpDone,10000);
+  try{ r.start() }catch(e){ rpStop(); rpAdd('Chưa mở được micro, bấm lại.'); }
 }
 </script>
 </body>
