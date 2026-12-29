@@ -445,21 +445,11 @@ function speakNailEnglish(text,rate){
 // Giọng nữ miền Nam (FPT.AI). Lỗi thì dùng giọng iPhone
 var viPlayer=new Audio(), viReady=false, viSeq=0;
 var SILENT='data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
-document.addEventListener('touchend',function(){ if(viReady)return; viReady=true; viPlayer.src=SILENT; var p=viPlayer.play(); if(p)p.catch(function(){viReady=false}); },{passive:true});
 function freeVi(){ var u=viPlayer.getAttribute('src'); if(!u)return; viPlayer.pause(); viPlayer.removeAttribute('src'); viPlayer.load(); if(u.indexOf('blob:')===0)URL.revokeObjectURL(u); }
 function stopVi(){ viSeq++; freeVi(); }
 viPlayer.onended=freeVi;
 function phoneSpeakVi(x){ window.speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(x); u.lang='vi-VN'; u.rate=.95; window.speechSynthesis.speak(u); }
-function speakVi(x){
-  stopVi(); var seq=viSeq, pin=localStorage.getItem('pin')||'';
-  if(!pin) return phoneSpeakVi(x);
-  var c=new AbortController(), timer=setTimeout(function(){c.abort()},10000);
-  fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,body:JSON.stringify({pin:pin,text:x})})
-  .then(function(r){ if(!r.ok) throw new Error('tts'); return r.blob(); })
-  .then(function(blob){ if(seq!==viSeq) return; viPlayer.src=URL.createObjectURL(blob); return viPlayer.play(); })
-  .catch(function(){ if(seq===viSeq) phoneSpeakVi(x); })
-  .finally(function(){ clearTimeout(timer); });
-}
+function speakVi(x){ stopVi(); phoneSpeakVi(x); }
 function spk(x,l){stopVi();if(/^vi/i.test(l)){speakVi(x);return}if(/^en/i.test(l)){speakNailEnglish(x,0.90);return}window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(x);u.lang=l;u.rate=.95;window.speechSynthesis.speak(u)}
 function previewVoice(){speakNailEnglish('Welcome to our salon. How are you doing today? Would you like acrylic or dip powder?',0.90)}
 if('speechSynthesis' in window){loadNailVoices();window.speechSynthesis.onvoiceschanged=loadNailVoices;}
