@@ -3,8 +3,8 @@ module.exports = async function (req, res) {
   const key = process.env.GEMINI_API_KEY, pin = process.env.APP_PIN, b = req.body || {};
   if (req.method !== 'POST' || !key || !pin) return res.status(500).json({ error: 'Chưa cài đặt' });
   if (b.pin !== pin) { await new Promise(r => setTimeout(r, 1500)); return res.status(401).json({ error: 'Sai mã PIN' }); }
-  const scene = String(b.scene || '').slice(0, 200);
-  const history = (Array.isArray(b.history) ? b.history : []).slice(-10)
+  const scene = String(b.scene || '').slice(0, 400);
+  const history = (Array.isArray(b.history) ? b.history : []).slice(-30)
     .map(h => (h.who === 'you' ? 'THỢ: ' : 'KHÁCH: ') + String(h.text || '').slice(0, 300)).join('\n');
   const prompt =
     'Bạn đóng vai một KHÁCH Mỹ ở tiệm nail để người thợ Việt luyện tiếng Anh. Tình huống: ' + scene + '\n' +
