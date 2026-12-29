@@ -12,8 +12,8 @@ module.exports = async function (req, res) {
     'Hội thoại:\n' + (history || '(chưa có, khách mở lời trước)') + '\n' +
     'Nói câu tiếp theo của khách: tiếng Anh đơn giản, tối đa 2 câu ngắn. ' +
     'Nếu THỢ vừa nói, góp ý bằng tiếng Việt thật ngắn và đưa một câu tiếng Anh tự nhiên hơn (câu đã tốt thì khen ngắn, better để trống). Không chấm phát âm.\n' +
-    'Luôn gợi ý 1 câu để THỢ trả lời câu vừa nói của khách: tiếng Anh rất dễ, tối đa 10 từ, không tự bịa giá tiền; kèm nghĩa tiếng Việt và cách đọc phiên âm kiểu người Việt.\n' +
-    'Trả về JSON: {"customer":"...","customer_vi":"...","feedback":"...","better":"...","suggest":{"en":"...","vi":"...","read":"..."}}';
+    'Luôn gợi ý 1 câu để THỢ trả lời câu vừa nói của khách: tiếng Anh rất dễ, tối đa 10 từ, không tự bịa giá tiền; kèm nghĩa tiếng Việt.\n' +
+    'Trả về JSON: {"customer":"...","customer_vi":"...","feedback":"...","better":"...","suggest":{"en":"...","vi":"..."}}';
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   try {
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
