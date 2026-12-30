@@ -23,22 +23,26 @@ module.exports = async function (req, res) {
       : 'THỢ vừa nói (tiếng Việt): ' + text + '\nDịch sang tiếng Anh Mỹ tự nhiên, lịch sự. replies để mảng rỗng.') +
     '\nTrả về JSON: {"translation":"...","replies":[{"en":"...","vi":"..."}]}';
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  try {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(9000),
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 800 }
-      })
-    });
-    const d = await r.json();
-    if (!r.ok) return res.status(502).json({ error: (d.error && d.error.message) || 'Lỗi Gemini ' + r.status });
-    const out = JSON.parse(d.candidates[0].content.parts.map(p => p.text || '').join(''));
-    if (!out.translation) throw new Error('thiếu bản dịch');
-    return res.status(200).json({ translation: String(out.translation), replies: (out.replies || []).slice(0, 3) });
-  } catch (e) {
-    return res.status(502).json({ error: 'Chưa dịch được, hãy thử lại' });
+  // Model chính quá tải thì thử model dự phòng
+  for (const [i, name] of [model, 'gemini-3.1-flash-lite'].entries()) {
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + name + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        signal: AbortSignal.timeout(i ? 4500 : 5500),
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 800 }
+        })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error((d.error && d.error.message) || 'Lỗi Gemini ' + r.status);
+      const out = JSON.parse(d.candidates[0].content.parts.map(p => p.text || '').join(''));
+      if (!out.translation) throw new Error('thiếu bản dịch');
+      return res.status(200).json({ translation: String(out.translation), replies: (out.replies || []).slice(0, 3) });
+    } catch (e) {
+      console.error('TRANSLATE:', name, e.message);
+    }
   }
+  return res.status(502).json({ error: 'Gemini đang bận, hãy thử lại' });
 };
