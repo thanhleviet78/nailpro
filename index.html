@@ -1275,24 +1275,34 @@ function rpAdd(text,color){
   d.textContent=text; if(color)d.style.borderLeft='4px solid '+color;
   box.appendChild(d); box.scrollTop=box.scrollHeight; return d;
 }
+var rpLive=null;
 function rpStop(){
-  clearTimeout(rpTimer);
-  if(rpRec){ rpRec.onresult=rpRec.onend=rpRec.onerror=null; try{rpRec.abort()}catch(e){} rpRec=null; }
+  if(rpLive){ rpLive.remove(); rpLive=null; }
+  var m=rpRec; rpRec=null;
+  if(m){
+    if(m.node){ m.node.onaudioprocess=null; m.node.disconnect(); m.src.disconnect(); }
+    if(m.stream) m.stream.getTracks().forEach(function(x){x.stop()});
+    m.ctx.close();
+  }
   document.getElementById('rpMic').textContent='🎤 Trả lời';
 }
 function rpReset(){ rpSeq++; rpBusy=false; rpStop(); rpHist=[]; document.getElementById('rpLog').innerHTML=''; }
 function rpUnlock(){ if(window.speechSynthesis){ var u=new SpeechSynthesisUtterance(' '); u.volume=0; window.speechSynthesis.speak(u); } }
-function rpAsk(){
+function rpAsk(audio){
   var pin=localStorage.getItem('pin')||'';
   if(!pin){ rpAdd('Bấm ⚙️ Mã PIN trước khi luyện.'); return; }
   rpUnlock(); rpBusy=true;
-  var seq=rpSeq, wait=rpAdd('Khách đang trả lời...'), c=new AbortController(), k=setTimeout(function(){c.abort()},12000);
+  var seq=rpSeq, wait=rpAdd('Khách đang trả lời...'), c=new AbortController(), k=setTimeout(function(){c.abort()},16000);
   fetch('/api/roleplay',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,
-    body:JSON.stringify({pin:pin,scene:document.getElementById('rpScene').value,history:rpHist})})
+    body:JSON.stringify({pin:pin,scene:document.getElementById('rpScene').value,history:rpHist,audio:audio})})
   .then(async function(r){
     var d=await r.json(); if(!r.ok) throw new Error(d.error||r.status);
     if(seq!==rpSeq) return;
     wait.remove();
+    if(audio){
+      if(!d.heard){ rpAdd('Chưa nghe rõ, bấm Trả lời để nói lại.'); return; }
+      rpHist.push({who:'you',text:d.heard}); rpAdd('💅 '+d.heard,'#ff2d55');
+    }
     if(d.feedback) rpAdd('📝 '+d.feedback+(d.better?'\n✅ '+d.better:''),'#ffb703');
     rpHist.push({who:'customer',text:d.customer});
     var line=rpAdd('👩 '+d.customer+'\n'+(d.customer_vi||''),'#00f5d4');
@@ -1305,31 +1315,58 @@ function rpAsk(){
     speakNailEnglish(d.customer,0.9);
   })
   .catch(function(e){ if(seq===rpSeq) wait.textContent='⚠️ '+(e.name==='AbortError'?'Mạng quá chậm':e.message)+'\n🔁 Chạm vào đây để thử lại';
-    wait.onclick=function(){ if(rpBusy||rpRec) return; wait.remove(); rpAsk(); }; })
+    wait.onclick=function(){ if(rpBusy||rpRec) return; wait.remove(); rpAsk(audio); }; })
   .finally(function(){ clearTimeout(k); if(seq===rpSeq) rpBusy=false; });
 }
 function rpDone(){
-  var said=rpText.trim(); rpText=''; rpStop();
-  if(!said) return;
-  rpHist.push({who:'you',text:said}); rpAdd('💅 '+said,'#ff2d55'); rpAsk();
+  var m=rpRec; if(!m) return;
+  var heardVoice=m.voice, chunks=m.chunks, rate=m.ctx.sampleRate;
+  rpStop();
+  if(!heardVoice){ rpAdd('Chưa nghe thấy tiếng, bấm Trả lời để nói lại.'); return; }
+  rpAsk(rpWav(chunks,rate));
+}
+// Ghép âm thanh thành tệp WAV 16 kHz rồi đổi sang base64
+function rpWav(chunks,rate){
+  var len=0; chunks.forEach(function(c){len+=c.length});
+  var all=new Float32Array(len), o=0; chunks.forEach(function(c){all.set(c,o); o+=c.length});
+  var step=rate/16000, n=Math.floor(len/step), v=new DataView(new ArrayBuffer(44+n*2));
+  function str(p,s){ for(var i=0;i<s.length;i++) v.setUint8(p+i,s.charCodeAt(i)); }
+  str(0,'RIFF'); v.setUint32(4,36+n*2,true); str(8,'WAVE'); str(12,'fmt '); v.setUint32(16,16,true);
+  v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,16000,true); v.setUint32(28,32000,true);
+  v.setUint16(32,2,true); v.setUint16(34,16,true); str(36,'data'); v.setUint32(40,n*2,true);
+  for(var i=0;i<n;i++){ var x=Math.max(-1,Math.min(1,all[Math.floor(i*step)])); v.setInt16(44+i*2,x*32767,true); }
+  var bytes=new Uint8Array(v.buffer), bin='';
+  for(var j=0;j<bytes.length;j+=8192) bin+=String.fromCharCode.apply(null,bytes.subarray(j,j+8192));
+  return btoa(bin);
 }
 function rpTalk(){
   if(rpRec) return rpDone();
   if(rpBusy) return;
-  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){ rpAdd('Máy này không hỗ trợ micro trên web.'); return; }
-  stopVi(); window.speechSynthesis.cancel(); rpUnlock(); rpText='';
-  var r=new SR(); rpRec=r; r.lang='en-US'; r.continuous=true; r.interimResults=true;
-  r.onresult=function(e){
-    var all=[]; for(var i=0;i<e.results.length;i++) all.push(e.results[i][0].transcript.trim());
-    var now=all.join(' '); if(now===rpText) return;
-    rpText=now; clearTimeout(rpTimer); rpTimer=setTimeout(rpDone,3000);
-  };
-  r.onerror=function(){ if(!rpText){ rpStop(); rpAdd('Chưa nghe được, bấm lại.'); } };
-  r.onend=function(){ rpText?rpDone():rpStop(); };
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC || !navigator.mediaDevices){ rpAdd('Máy này không ghi âm được trên web.'); return; }
+  stopVi(); window.speechSynthesis.cancel();
+  // Phải tạo ngay trong lúc chạm, nếu không iPhone không cho chạy
+  var m={ctx:new AC(), chunks:[], voice:false, quietAt:0, start:Date.now()};
+  m.ctx.resume(); rpRec=m;
+  rpLive=rpAdd('🎙 Đang mở micro...','#ff2d55');
   document.getElementById('rpMic').textContent='⏹ Nói xong';
-  rpTimer=setTimeout(rpDone,10000);
-  try{ r.start() }catch(e){ rpStop(); rpAdd('Chưa mở được micro, bấm lại.'); }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    if(rpRec!==m){ stream.getTracks().forEach(function(x){x.stop()}); return; }
+    m.stream=stream; m.src=m.ctx.createMediaStreamSource(stream);
+    m.node=m.ctx.createScriptProcessor(4096,1,1); m.start=Date.now();
+    m.node.onaudioprocess=function(e){
+      if(rpRec!==m) return;
+      var d=new Float32Array(e.inputBuffer.getChannelData(0)), sum=0;
+      for(var i=0;i<d.length;i++) sum+=d[i]*d[i];
+      m.chunks.push(d);
+      var now=Date.now();
+      if(Math.sqrt(sum/d.length)>0.015){ m.voice=true; m.quietAt=now; }
+      // im 3 giây sau khi nói, hoặc quá 20 giây: tự gửi
+      if((m.voice && now-m.quietAt>3000) || now-m.start>20000) setTimeout(function(){ if(rpRec===m) rpDone(); },0);
+    };
+    m.src.connect(m.node); m.node.connect(m.ctx.destination);
+    if(rpLive) rpLive.textContent='🎙 Đang ghi, mời nói... (xong bấm Nói xong)';
+  }).catch(function(){ if(rpRec===m){ rpStop(); rpAdd('Chưa được phép dùng micro.'); } });
 }
 </script>
 </body>
