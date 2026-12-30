@@ -19,7 +19,7 @@ module.exports = async function (req, res) {
   let last;
   for (let i = 0; i < 2; i++) {
     try {
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (i ? 'gemini-3.1-flash-lite' : model) + ':generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         signal: AbortSignal.timeout(i ? 4500 : 5500),
