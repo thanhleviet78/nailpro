@@ -1304,7 +1304,8 @@ function rpAsk(){
     }
     speakNailEnglish(d.customer,0.9);
   })
-  .catch(function(e){ if(seq===rpSeq) wait.textContent='Lỗi: '+(e.name==='AbortError'?'mạng quá chậm':e.message)+'. Bấm Trả lời để nói lại.'; })
+  .catch(function(e){ if(seq===rpSeq) wait.textContent='⚠️ '+(e.name==='AbortError'?'Mạng quá chậm':e.message)+'\n🔁 Chạm vào đây để thử lại';
+    wait.onclick=function(){ if(rpBusy||rpRec) return; wait.remove(); rpAsk(); }; })
   .finally(function(){ clearTimeout(k); if(seq===rpSeq) rpBusy=false; });
 }
 function rpDone(){
