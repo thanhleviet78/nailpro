@@ -464,7 +464,36 @@ function chosenNailVoice(){
   }
   return nailVoices[0]||null;
 }
+// Giọng Laura (Fish Audio). Câu đã đọc được nhớ lại để đỡ chờ, đỡ tốn lượt
+var enCache={};
+function toast(m){
+  var d=document.getElementById('toast');
+  if(!d){ d=document.createElement('div'); d.id='toast'; d.style.cssText='position:fixed;left:10px;right:10px;top:10px;z-index:999;background:#7f1d1d;color:#fff;padding:10px;border-radius:10px;font-size:14px'; document.body.appendChild(d); }
+  d.textContent=m; d.style.display='block'; clearTimeout(d.t); d.t=setTimeout(function(){d.style.display='none'},8000);
+}
 function speakNailEnglish(text,rate){
+  stopVi(); window.speechSynthesis && window.speechSynthesis.cancel();
+  var seq=viSeq, pin=localStorage.getItem('pin')||'';
+  if(!pin) return phoneSpeakEn(text,rate);
+  // Mở loa ngay trong lúc chạm, trước khi chờ tải
+  viPlayer.src=SILENT; var pr=viPlayer.play(); if(pr)pr.catch(function(){});
+  var c=new AbortController(), timer=setTimeout(function(){c.abort()},10000);
+  var get=enCache[text] ? Promise.resolve(enCache[text]) :
+    fetch('/api/tts-en',{method:'POST',headers:{'Content-Type':'application/json'},signal:c.signal,body:JSON.stringify({pin:pin,text:text})})
+    .then(function(r){
+      if(r.ok) return r.blob();
+      return r.json().catch(function(){return {}}).then(function(d){ throw new Error(r.status+' '+(d.error||'')); });
+    });
+  get.then(function(blob){
+    enCache[text]=blob; if(seq!==viSeq) return;
+    viPlayer.src=URL.createObjectURL(blob);
+    viPlayer.playbackRate=rate<0.85 ? 0.75 : 1;
+    return viPlayer.play();
+  })
+  .catch(function(e){ if(seq!==viSeq) return; toast('Giọng Laura lỗi: '+String(e.message||e).slice(0,160)); phoneSpeakEn(text,rate); })
+  .finally(function(){ clearTimeout(timer); });
+}
+function phoneSpeakEn(text,rate){
   stopVi();
   if(!('speechSynthesis' in window)) return alert('Trình duyệt này chưa hỗ trợ đọc tiếng Anh.');
   window.speechSynthesis.cancel();
